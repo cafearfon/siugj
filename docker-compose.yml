@@ -1,12 +1,27 @@
 name: siugj
 
+# Las variables se toman del archivo .env (docker compose local / Synology)
+# o de las "Environment variables" del stack (Portainer).
 x-base: &base
   build: .
   image: siugj-monitor:latest
-  env_file: .env
   environment:
     TZ: America/Bogota
     DATA_DIR: /data
+    SIUGJ_USER: ${SIUGJ_USER:?Falta SIUGJ_USER}
+    SIUGJ_PASSWORD: ${SIUGJ_PASSWORD:?Falta SIUGJ_PASSWORD}
+    SMTP_HOST: ${SMTP_HOST:?Falta SMTP_HOST}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-}
+    MAIL_TO: ${MAIL_TO:?Falta MAIL_TO}
+    MCP_TOKEN: ${MCP_TOKEN:-}
+    MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost:*,127.0.0.1:*}
+    CRON_DAYS: ${CRON_DAYS:-mon-fri}
+    CRON_HOURS: ${CRON_HOURS:-8-18}
+    RUN_ON_START: ${RUN_ON_START:-true}
+    FAILURE_ALERT_THRESHOLD: ${FAILURE_ALERT_THRESHOLD:-3}
   volumes:
     - siugj-data:/data
   init: true

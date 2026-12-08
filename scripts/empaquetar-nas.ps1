@@ -26,7 +26,7 @@ New-Item -ItemType Directory -Force (Join-Path $out "app") | Out-Null
 
 Copy-Item (Join-Path $root "app\*.py") (Join-Path $out "app")
 foreach ($f in "Dockerfile", "docker-compose.yml", "requirements.txt", ".env.example", ".dockerignore",
-               "README.md", "SYNOLOGY.md") {
+               "README.md", "SYNOLOGY.md", "PORTAINER.md") {
     Copy-Item (Join-Path $root $f) $out
 }
 

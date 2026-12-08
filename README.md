@@ -41,7 +41,10 @@ docker compose
 
 ## Despliegue en NAS Synology
 
-Ver **[SYNOLOGY.md](SYNOLOGY.md)**. Resumen: `.\scripts\empaquetar-nas.ps1`, copiar `dist\siugj` a `/docker/siugj` y crear el proyecto en Container Manager. En el NAS el MCP escucha en la red local (`MCP_BIND=0.0.0.0`).
+- **Con Portainer** (stack desde este repositorio): ver **[PORTAINER.md](PORTAINER.md)**.
+- **Con Container Manager**: ver **[SYNOLOGY.md](SYNOLOGY.md)**.
+
+Para Container Manager: Resumen: `.\scripts\empaquetar-nas.ps1`, copiar `dist\siugj` a `/docker/siugj` y crear el proyecto en Container Manager. En el NAS el MCP escucha en la red local (`MCP_BIND=0.0.0.0`).
 
 ## Servidor MCP
 
