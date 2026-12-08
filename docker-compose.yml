@@ -1,0 +1,41 @@
+name: siugj
+
+x-base: &base
+  build: .
+  image: siugj-monitor:latest
+  env_file: .env
+  environment:
+    TZ: America/Bogota
+    DATA_DIR: /data
+  volumes:
+    - siugj-data:/data
+  init: true
+  restart: unless-stopped
+  shm_size: "256m"      # Chromium necesita más memoria compartida que los 64 MB por defecto
+  mem_limit: 1g
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "3"
+
+services:
+  # Consulta SIUGJ de lunes a viernes, cada hora de 8:00 a 18:00, y avisa por correo.
+  monitor:
+    <<: *base
+    command: ["python", "-m", "app.monitor"]
+
+  # Servidor MCP (HTTP) para usar el monitor desde Claude.
+  # MCP_BIND=127.0.0.1 → solo este equipo (por defecto); MCP_BIND=0.0.0.0 → toda la red local (NAS).
+  mcp:
+    <<: *base
+    command: ["python", "-m", "app.mcp_server"]
+    ports:
+      - "${MCP_BIND:-127.0.0.1}:${MCP_PUBLIC_PORT:-8765}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8000), 3)"]
+      interval: 1m
+      timeout: 5s
+
+volumes:
+  siugj-data:

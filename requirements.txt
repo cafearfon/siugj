@@ -1,0 +1,7 @@
+playwright==1.65.3
+mcp==2.3.0
+uvicorn>=0.30
+anyio>=4
+apscheduler>=3.11,<4
+filelock>=3.13
+python-dotenv>=1.0

@@ -1,0 +1,11 @@
+.env
+.venv
+data
+data-local
+tests
+**/__pycache__
+.pytest_cache
+.git
+dist
+scripts
+SYNOLOGY.md
