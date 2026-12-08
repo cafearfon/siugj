@@ -12,6 +12,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass, field
+from urllib.parse import quote
 
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
@@ -20,6 +21,7 @@ log = logging.getLogger(__name__)
 
 SGJ = "/modulosEspeciales_SGJ/paginasFunciones/funcionesModulosEspeciales_SGJ.php"
 TIMELINE = "/modulosEspeciales_SIUGJ/paginasFunciones/funcionesTimeLine.php"
+DESCARGA = "/paginasFunciones/obtenerDocumentoEditorArchivos.php"
 
 
 class SiugjError(Exception):
@@ -40,6 +42,8 @@ class Item:
     fecha: str
     titulo: str
     detalle: str = ""
+    tamano: int = 0  # bytes (solo documentos)
+    adjuntos: list[str] = field(default_factory=list)  # nombres de archivo citados (actuaciones)
 
 
 @dataclass
@@ -160,12 +164,31 @@ def parse_tree(nodes: list, especialidad: str = "", despacho: str = "") -> list[
     return list(found.values())
 
 
+_ARCHIVO = re.compile(r"^\S.*\.[A-Za-z0-9]{2,5}$")
+
+
+def parse_adjuntos(detalle: str) -> list[str]:
+    """Nombres de archivo listados tras 'Documentos Adjuntos:' en la anotación de una actuación."""
+    lineas = detalle.splitlines()
+    for i, linea in enumerate(lineas):
+        if linea.strip().lower().startswith("documentos adjuntos"):
+            nombres = []
+            for sig in lineas[i + 1:]:
+                sig = sig.strip()
+                if not _ARCHIVO.match(sig) or sig.endswith(":"):
+                    break
+                nombres.append(sig)
+            return nombres
+    return []
+
+
 def parse_actuaciones(data: dict) -> list[Item]:
     items = []
     for r in data.get("registros", []):
         titulo = clean_text(r.get("actuacion"))
         detalle = clean_text(r.get("anotacion"))
-        items.append(Item("actuacion", str(r["idRegistro"]), r.get("fechaActuacion", ""), titulo, detalle))
+        items.append(Item("actuacion", str(r["idRegistro"]), r.get("fechaActuacion", ""), titulo, detalle,
+                          adjuntos=parse_adjuntos(detalle)))
     return items
 
 
@@ -173,9 +196,13 @@ def parse_documentos(data: dict) -> list[Item]:
     items = []
     for r in data.get("registros", []):
         detalle = clean_text(r.get("descripcion"))
+        try:
+            tamano = int(r.get("tamano") or 0)
+        except ValueError:
+            tamano = 0
         items.append(
             Item("documento", str(r["idDocumento"]), r.get("fechaCreacion") or r.get("fechaRegistro", ""),
-                 clean_text(r.get("nomArchivoOriginal")), detalle)
+                 clean_text(r.get("nomArchivoOriginal")), detalle, tamano=tamano)
         )
     return items
 
@@ -295,6 +322,17 @@ class SiugjClient:
         data = self._post(SGJ, {"sort": "metaData", "dir": "ASC", "funcion": "30", "cA": b64(inst.cup),
                                 "tipoCarpeta": inst.tipo_carpeta, "idCarpetaAdministrativa": inst.id_expediente})
         return parse_datos(_check_records(data, f"datos de {inst.cup}"))
+
+    def descargar_documento(self, id_documento: str) -> tuple[bytes, str]:
+        """Descarga un documento del expediente. Devuelve (contenido, content-type)."""
+        url = (f"{self.s.base_url}{DESCARGA}?id={quote(b64('documento_' + str(id_documento)))}")
+        try:
+            resp = self._ctx.request.get(url, timeout=120_000)
+        except PlaywrightError as e:
+            raise SiugjError(f"Error de red al descargar el documento {id_documento}: {e}") from e
+        if resp.status != 200:
+            raise SiugjError(f"La descarga del documento {id_documento} respondió HTTP {resp.status}")
+        return resp.body(), resp.headers.get("content-type", "")
 
     def snapshot(self) -> list[Instancia]:
         """Estado completo de todas las instancias de la cuenta."""

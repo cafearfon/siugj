@@ -61,6 +61,40 @@ class Novedad:
     fecha: str = ""
     titulo: str = ""
     detalle: str = ""
+    # Documentos PDF relacionados: [{"id": idDocumento, "nombre": archivo, "tamano": bytes}]
+    adjuntos: list[dict] = field(default_factory=list)
+
+
+def es_pdf(nombre: str) -> bool:
+    return nombre.lower().endswith(".pdf")
+
+
+def _indice_documentos(instancias: list[Instancia]) -> dict[str, list[tuple[str, Item]]]:
+    """nombre de archivo (minúsculas) → [(cup, documento)] de todas las instancias."""
+    indice: dict[str, list[tuple[str, Item]]] = {}
+    for inst in instancias:
+        for it in inst.items:
+            if it.kind == "documento":
+                indice.setdefault(it.titulo.lower(), []).append((inst.cup, it))
+    return indice
+
+
+def _adjuntos_de(item: Item, cup: str, indice) -> list[dict]:
+    """PDF asociados a una novedad: el propio documento o los citados por la actuación."""
+    if item.kind == "documento":
+        return [{"id": item.item_id, "nombre": item.titulo, "tamano": item.tamano}] if es_pdf(item.titulo) else []
+    out = []
+    for nombre in item.adjuntos:
+        if not es_pdf(nombre):
+            continue
+        candidatos = indice.get(nombre.lower(), [])
+        # Preferir el documento de la misma instancia; si no, el de otra instancia del proceso.
+        elegido = next((d for c, d in candidatos if c == cup), candidatos[0][1] if candidatos else None)
+        if elegido:
+            out.append({"id": elegido.item_id, "nombre": elegido.titulo, "tamano": elegido.tamano})
+        else:
+            out.append({"id": "", "nombre": nombre, "tamano": 0})  # citado pero no encontrado
+    return out
 
 
 @dataclass
@@ -165,6 +199,7 @@ class Store:
                                  "se trata como un error, no como un cambio.")
             items_conocidos = {(r["kind"], r["cup"], r["item_id"])
                                for r in c.execute("SELECT kind, cup, item_id FROM items")}
+            indice = _indice_documentos(instancias)
 
             for inst in instancias:
                 previa = conocidas.get(inst.cup)
@@ -193,5 +228,6 @@ class Store:
                               (item.kind, inst.cup, item.item_id, item.fecha, item.titulo, item.detalle, ts))
                     if not res.linea_base:
                         res.novedades.append(Novedad(item.kind, inst.cup, inst.despacho,
-                                                     item.fecha, item.titulo, item.detalle))
+                                                     item.fecha, item.titulo, item.detalle,
+                                                     adjuntos=_adjuntos_de(item, inst.cup, indice)))
         return res

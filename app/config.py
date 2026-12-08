@@ -37,6 +37,9 @@ class Settings:
     cron_hours: str = "8-18"
     run_on_start: bool = True
     failure_alert_threshold: int = 3
+    attach_pdfs: bool = True
+    attach_max_file_mb: float = 10
+    attach_max_total_mb: float = 15
     mcp_token: str = ""
     mcp_port: int = 8000
     base_url: str = "https://siugj.ramajudicial.gov.co"
@@ -78,6 +81,9 @@ def load_settings() -> Settings:
         cron_hours=_env("CRON_HOURS", "8-18"),
         run_on_start=_env("RUN_ON_START", "true").lower() in ("1", "true", "si", "yes"),
         failure_alert_threshold=int(_env("FAILURE_ALERT_THRESHOLD", "3")),
+        attach_pdfs=_env("ATTACH_PDFS", "true").lower() in ("1", "true", "si", "yes"),
+        attach_max_file_mb=float(_env("ATTACH_MAX_FILE_MB", "10")),
+        attach_max_total_mb=float(_env("ATTACH_MAX_TOTAL_MB", "15")),
         mcp_token=_env("MCP_TOKEN"),
         mcp_port=int(_env("MCP_PORT", "8000")),
     )

@@ -22,6 +22,9 @@ x-base: &base
     CRON_HOURS: ${CRON_HOURS:-8-18}
     RUN_ON_START: ${RUN_ON_START:-true}
     FAILURE_ALERT_THRESHOLD: ${FAILURE_ALERT_THRESHOLD:-3}
+    ATTACH_PDFS: ${ATTACH_PDFS:-true}
+    ATTACH_MAX_FILE_MB: ${ATTACH_MAX_FILE_MB:-10}
+    ATTACH_MAX_TOTAL_MB: ${ATTACH_MAX_TOTAL_MB:-15}
   volumes:
     - siugj-data:/data
   init: true

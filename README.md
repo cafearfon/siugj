@@ -13,6 +13,15 @@ Consulta los procesos judiciales de una cuenta en [SIUGJ](https://siugj.ramajudi
 
 La primera consulta solo guarda la **línea base**: no envía correo.
 
+### PDF adjuntos
+
+El correo adjunta los PDF relacionados con cada novedad:
+
+- **Documento nuevo** en PDF: se adjunta el propio documento.
+- **Actuación** que cita archivos en "Documentos Adjuntos:" (p. ej. notificaciones): se buscan por nombre entre los documentos del proceso y se adjuntan los PDF.
+
+Límites: `ATTACH_MAX_FILE_MB` (10 MB por archivo) y `ATTACH_MAX_TOTAL_MB` (15 MB por correo). Lo que no se adjunta (por tamaño, porque falló la descarga o porque no se encontró) se indica en el correo, junto a la novedad. Si el servidor de correo rechaza el mensaje con adjuntos, se reenvía sin ellos. Se desactiva con `ATTACH_PDFS=false`.
+
 ## Arquitectura
 
 ```

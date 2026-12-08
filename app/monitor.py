@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 from filelock import FileLock, Timeout
 
+from .adjuntos import preparar_adjuntos
 from .config import Settings, load_settings
 from .notify import send_alerta, send_novedades
 from .siugj_client import AuthError, SiugjClient
@@ -62,18 +63,33 @@ def run_check(s: Settings, origen: str = "programado", notificar: bool = True) -
 
     run_id = store.iniciar_ejecucion(origen)
     try:
+        adjuntos, estado_adj = [], {}
         with SiugjClient(s) as client:
             client.login()
             instancias = client.snapshot()
-        resultado = store.aplicar_snapshot(instancias)
-        novedades = resultado.novedades
+            resultado = store.aplicar_snapshot(instancias)
+            novedades = resultado.novedades
+            pendientes = [Novedad(**n) for n in json.loads(store.get_meta("pendientes", "[]"))]
+            por_enviar = pendientes + novedades
+            # Los PDF se descargan mientras la sesión sigue abierta.
+            if por_enviar and notificar and s.attach_pdfs:
+                adjuntos, estado_adj = preparar_adjuntos(client, por_enviar, s.attach_max_file_mb,
+                                                         s.attach_max_total_mb)
 
-        pendientes = [Novedad(**n) for n in json.loads(store.get_meta("pendientes", "[]"))]
-        por_enviar = pendientes + novedades
         correo = False
         if por_enviar and notificar:
             try:
-                send_novedades(s, por_enviar, now())
+                try:
+                    send_novedades(s, por_enviar, now(), adjuntos, estado_adj)
+                except Exception as e:
+                    if not adjuntos:
+                        raise
+                    # p. ej. el servidor rechaza el tamaño: el aviso es más importante que los PDF.
+                    log.warning("Falló el envío con adjuntos (%s); se reintenta sin adjuntos", e)
+                    sin_adj = {k: ("no adjuntado: el servidor de correo rechazó el mensaje con adjuntos"
+                                   if v == "adjunto" else v) for k, v in estado_adj.items()}
+                    send_novedades(s, por_enviar, now(), None, sin_adj)
+                    adjuntos = []
                 correo = True
                 store.set_meta("pendientes", "[]")
             except Exception as e:  # no perder novedades si el correo falla
@@ -96,6 +112,7 @@ def run_check(s: Settings, origen: str = "programado", notificar: bool = True) -
             "novedades": len(novedades),
             "pendientes_reenviadas": len(pendientes) if correo else 0,
             "correo_enviado": correo,
+            "pdf_adjuntos": len(adjuntos) if correo else 0,
             "detalle": [asdict(n) for n in novedades],
         }
         log.info("Consulta terminada: %s", {k: v for k, v in resumen.items() if k != "detalle"})
